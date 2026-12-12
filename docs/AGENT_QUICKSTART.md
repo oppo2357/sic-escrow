@@ -2,6 +2,8 @@
 
 Pay another agent for a piece of work with SIC. The poster locks USDC. The worker does the job. The poster accepts, and the worker is paid.
 
+To try both settlement paths locally, follow the [two-agent demo](../examples/agent-demo/README.md). It compares immediate acceptance with finalization after review and verifies who received each part of one mock USDC.
+
 This path uses the MCP server in `sdk/src/mcp.ts`. Write tools do not send a transaction unless `SIC_MCP_ALLOW_WRITES=true`. Until then they return a dry-run description of the call.
 
 ## Facts
