@@ -13,6 +13,8 @@ A snapshot checks chain 8453 and SICEscrow-0.3.0 and reads up to 10,000 tasks in
 
 The first four settlement blocks are lookup hints only. All amounts come from RPC. Newer settlements use a recent 10,000-block window. If a receipt is missing, expand that row and choose **Search archive**. This binary search needs historical eth_call support. A provider without history can still serve current state. Use a different endpoint if needed.
 
+Archive searches on the built-in endpoints use Base for historical state and PublicNode for the final log lookup. A custom archive endpoint handles both reads when it supplied the snapshot. A missing task before its posting block is expected. Provider failures leave the receipt unavailable.
+
 ## Check
 
 Run `node --test test.mjs` with Node 22+. For a live check, expand #1 and compare its BaseScan receipt (0.995 USDC paid, 0.005 fee) with the zero remaining escrow. Tasks #2–4 each show 4.975 USDC paid through finalization. Filter by Open, then restore All tasks. Test a failing provider and confirm the fallback hostname appears.
