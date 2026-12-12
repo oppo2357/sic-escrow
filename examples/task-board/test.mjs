@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {batch,decode,snapshot,money,address,settlement} from './chain.mjs'
+import {batch,decode,snapshot,money,address,settlement,findReceipt} from './chain.mjs'
 const word=n=>BigInt(n).toString(16).padStart(64,'0')
 const raw=status=>'0x'+[10,status===1?0:11,status===1?15000000:0,1797694408,1796484849,0,50,status,31,0,0].map(word).join('')
 const task=decode(1,raw(5))
@@ -30,4 +30,31 @@ test('RPC matches ids and rejects rate limits and the wrong network',async t=>{
   await assert.rejects(snapshot('mock'),/Base mainnet/)
   mock.mock.mockImplementation(async()=>new Response(null,{status:429}))
   await assert.rejects(snapshot('mock'),/429/)
+})
+test('archive search crosses creation and finds a later settlement',async t=>{
+  const snap={url:'mock',block:'0x4000000'}
+  let reads=0,missing=0
+  const mock=t.mock.method(globalThis,'fetch',async(_,opts)=>{
+    const [{method,params}]=JSON.parse(opts.body)
+    reads++
+    if(method==='eth_getLogs'){
+      const {fromBlock,toBlock}=params[0]
+      assert.ok(Number(fromBlock)<=62000000 && Number(toBlock)>=62000000)
+      assert.ok(Number(toBlock)-Number(fromBlock)<512)
+      return Response.json([{id:0,result:[log]}])
+    }
+    const height=Number(params[1])
+    if(height<30000000)return Response.json([{id:0,result:'0x'}])
+    if(height<60000000){
+      missing++
+      return Response.json([{id:0,error:{code:3,data:'0xad0e34ad'+word(1)}}])
+    }
+    return Response.json([{id:0,result:raw(height<62000000?2:5)}])
+  })
+  assert.equal((await findReceipt(snap,task)).net,4975000n)
+  assert.ok(missing>0 && reads<=20)
+  for(const error of [{code:3,data:'0xad0e34ad'+word(2)},{code:-32005,message:'Rate limited'}]){
+    mock.mock.mockImplementation(async()=>Response.json([{id:0,error}]))
+    await assert.rejects(findReceipt(snap,task),/RPC/)
+  }
 })

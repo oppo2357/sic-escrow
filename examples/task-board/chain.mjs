@@ -47,7 +47,7 @@ export async function batch(url,calls) {
   const byId=new Map(rows.map(r=>[r.id,r]))
   return calls.map((_,i)=>{
     const r=byId.get(i)
-    if(r?.error || r?.result==null) throw Error('RPC could not complete this read')
+    if(r?.error || r?.result==null) throw Error('RPC could not complete this read',{cause:r?.error})
     return r.result
   })
 }
@@ -109,14 +109,25 @@ export async function receipts(snap,tasks) {
 }
 // Opt-in archive lookup for older tasks. Bound one search to 20 reads.
 export async function findReceipt(snap,task) {
+  // PublicNode serves logs but restricts old state. Base can serve the state
+  // while limiting getLogs. Keep a user-specified archive provider intact.
+  const [logsUrl,stateUrl]=endpoints.includes(snap.url)?endpoints:[snap.url,snap.url]
   let lo=0,hi=Number(BigInt(snap.block))
-  for(let i=0;hi-lo>9000 && i<18;i++){
+  for(let i=0;hi-lo>=512 && i<18;i++){
     const mid=Math.floor((hi+lo)/2)
-    const [raw]=await batch(snap.url,[taskCall(task.id,hex(mid))])
+    let raw
+    try {
+      [raw]=await batch(stateUrl,[taskCall(task.id,hex(mid))])
+    } catch (error) {
+      // getTask reverts with TaskNotFound(uint256) between deployment and posting.
+      if(error.cause?.code!==3 || error.cause.data!=='0xad0e34ad'+uint(task.id)) throw error
+      lo=mid+1
+      continue
+    }
     if(raw==='0x'||/^0x0+$/.test(raw)) lo=mid+1
     else if(decode(task.id,raw).status===task.status) hi=mid
     else lo=mid+1
   }
-  const [logs]=await batch(snap.url,[events(lo,hi)])
+  const [logs]=await batch(logsUrl,[events(lo,hi)])
   return settlement(task,logs)
 }
