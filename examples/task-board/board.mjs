@@ -2,7 +2,8 @@ import {address,endpoints,statuses,snapshot,receipts,findReceipt,money,postings}
 const $=s=>document.querySelector(s)
 let snap,epoch=0
 const endpoint=$('input'), filter=$('#status')
-endpoint.value=endpoints[0]
+let provider=endpoints[0]
+endpoint.value=provider
 for(const s of statuses.slice(1)) filter.add(new Option(s,s))
 const scan='https://basescan.org/'
 $('#contract').href=scan+'address/'+address+'#readContract'
@@ -12,9 +13,19 @@ const link=(path,text)=>'<a target="_blank" rel="noopener" href="'+scan+path+'">
 const person=a=>/^0x0+$/.test(a)?'Unassigned':link('address/'+a,a)
 function relative(deadline){
   const d=deadline-Date.now()/1000
+  if(Math.abs(d)<60)return d>0?'In under 1 min':'Under 1 min ago'
   const [size,unit]=Math.abs(d)>=86400?[86400,'day']:Math.abs(d)>=3600?[3600,'hour']:[60,'minute']
   return new Intl.RelativeTimeFormat('en',{style:'short'}).format(Math.round(d/size),unit)
 }
+function tick(){
+  if(document.hidden)return
+  for(const label of document.querySelectorAll('#board [data-deadline]')){
+    const next=relative(Number(label.dataset.deadline))
+    if(label.textContent!==next)label.textContent=next
+  }
+}
+setInterval(tick,15000)
+document.addEventListener('visibilitychange',tick)
 function details(t){
   const p=t.paid
   return '<div><label>Poster</label>'+person(t.poster)+'</div><div><label>Worker</label>'+person(t.worker)+'</div>'+
@@ -31,7 +42,7 @@ function row(t){
   const dt=new Date(t.deadline*1000).toISOString()
   node.innerHTML='<details><summary class="grid"><b>#'+t.id+'</b><span><em>'+t.status+'</em></span>'+
     '<span><i>Escrow · USDC</i>'+money(t.escrow)+'</span><b><i>Net paid · USDC</i>'+money(t.paid?.net)+'</b>'+
-    '<span><i>UTC</i>'+dt.slice(0,10)+' '+dt.slice(11,16)+'<small>'+relative(t.deadline)+'</small></span>'+
+    '<span><i>UTC</i>'+dt.slice(0,10)+' '+dt.slice(11,16)+'<small data-deadline="'+t.deadline+'">'+relative(t.deadline)+'</small></span>'+
     '<span>'+short(t.poster)+'<small>'+(/^0x0+$/.test(t.worker)?'Unassigned':short(t.worker))+'</small></span></summary>'+
     '<div class="info">'+details(t)+'</div></details>'
   const button=node.querySelector('button')
@@ -74,7 +85,7 @@ async function refresh(){
   $('#reload').disabled=true
   $('#block').textContent='Reading Base…'
   $('#note').textContent=''
-  for(const url of new Set([endpoint.value,...endpoints])){
+  for(const url of new Set([provider,...endpoints])){
     if(run!==epoch)return
     try{
       const result=await snapshot(url)
@@ -85,7 +96,7 @@ async function refresh(){
       if(run!==epoch)return
       snap=result
       $('#version').textContent=snap.version
-      $('#block').textContent='Block '+Number(BigInt(snap.block)).toLocaleString('en-US')+' · '+new URL(url).hostname+(url!==endpoint.value?' (fallback)':'')
+      $('#block').textContent='Block '+Number(BigInt(snap.block)).toLocaleString('en-US')+' · '+new URL(url).hostname+(url!==provider?' (fallback)':'')
       stats()
       render()
       $('#reload').disabled=false
@@ -102,7 +113,8 @@ $('form').onsubmit=e=>{
   e.preventDefault()
   const u=new URL(endpoint.value)
   if(u.protocol!=='https:'||u.username||u.password){$('#note').textContent='Use an HTTPS URL without embedded credentials.';return}
+  provider=endpoint.value
   refresh()
 }
-$('form').onreset=e=>{e.preventDefault();endpoint.value=endpoints[0];refresh()}
+$('form').onreset=e=>{e.preventDefault();provider=endpoint.value=endpoints[0];refresh()}
 refresh()
