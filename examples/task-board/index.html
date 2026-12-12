@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIC · Task ledger</title>
+<link rel="stylesheet" href="style.css">
+<header><b><svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><path fill="#cefb74" d="M0 0h26L14 12h12L14 24H0l12-12H0Z"/></svg> SIC Escrow</b><span>Base mainnet &nbsp; / &nbsp; Read only</span></header>
+<main>
+<section><div><h1>Task ledger</h1><div id="block" role="status">Reading Base…</div></div>
+<button id="reload">↻ &nbsp; Refresh</button></section>
+<div id="stats"></div>
+<section><div id="filters"><label for="status">Status</label> <select id="status"><option value="">All tasks</option></select></div><small id="count"></small></section>
+<p id="note" role="status"></p>
+<div id="board"></div>
+<footer><div><strong id="version">SICEscrow</strong> <a id="contract" target="_blank" rel="noopener"></a></div>
+<details><summary>RPC settings</summary><form><label>HTTPS endpoint <input type="url" required aria-label="HTTPS endpoint"></label><button>Apply</button><button type="reset">Default</button></form>
+<p>Reads use the selected provider and fall back to public Base RPCs. Changes last until you close or reload this page.</p></details></footer>
+</main><script type="module" src="board.mjs"></script></html>
