@@ -37,7 +37,7 @@ export function settlement(task,logs) {
       method:split?'Dispute resolved':topic===finalized?'Review window elapsed':'Poster accepted',tx:e.transactionHash}
   }
 }
-export async function batch(url,calls) {
+export async function batch(url,calls,{partialLogs=false}={}) {
   const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
     credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000),
     body:JSON.stringify(calls.map(([method,params],id)=>({jsonrpc:'2.0',id,method,params})))})
@@ -47,6 +47,8 @@ export async function batch(url,calls) {
   const byId=new Map(rows.map(r=>[r.id,r]))
   return calls.map((_,i)=>{
     const r=byId.get(i)
+    // History is optional. A range limit on one query need not discard its siblings.
+    if(partialLogs && calls[i][0]==='eth_getLogs' && (r?.error || !Array.isArray(r?.result))) return []
     if(r?.error || r?.result==null) throw Error('RPC could not complete this read',{cause:r?.error})
     return r.result
   })
@@ -82,7 +84,7 @@ export async function postings(snap,tasks){
     else ranges.push([Math.max(0,mid-100),Math.min(head,mid+100)])
   }
   if(!ranges.length)return
-  const logs=await batch(snap.url,ranges.map(([low,high])=>['eth_getLogs',[{address,fromBlock:hex(low),toBlock:hex(high),topics:[posted]}]]))
+  const logs=await batch(snap.url,ranges.map(([low,high])=>['eth_getLogs',[{address,fromBlock:hex(low),toBlock:hex(high),topics:[posted]}]]),{partialLogs:true})
   for(const e of logs.flat()){
     if(e.removed||e.address.toLowerCase()!==address||e.topics[0]!==posted||
       !/^0x[0-9a-f]{64}$/i.test(e.transactionHash)||!/^0x[0-9a-f]{256}$/i.test(e.data))continue
@@ -104,7 +106,7 @@ export async function receipts(snap,tasks) {
   const head=Number(BigInt(snap.block))
   const blocks=new Set(history.map(t=>hints[t.id] || 0))
   const ranges=[...blocks].map(n=>n?[n,n]:[Math.max(0,head-9999),head])
-  const logs=(await batch(snap.url,ranges.map(([a,b])=>events(a,b)))).flat()
+  const logs=(await batch(snap.url,ranges.map(([a,b])=>events(a,b)),{partialLogs:true})).flat()
   return history.map(t=>[t,settlement(t,logs)])
 }
 // Opt-in archive lookup for older tasks. Bound one search to 20 reads.

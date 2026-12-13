@@ -1,11 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {batch,decode,snapshot,money,address,settlement,findReceipt} from './chain.mjs'
+import {batch,decode,snapshot,money,address,settlement,findReceipt,receipts} from './chain.mjs'
 const word=n=>BigInt(n).toString(16).padStart(64,'0')
 const raw=status=>'0x'+[10,status===1?0:11,status===1?15000000:0,1797694408,1796484849,0,50,status,31,0,0].map(word).join('')
 const task=decode(1,raw(5))
 const log={address,topics:['0xa872bbf110cdadbd1aafd92f17e9d3d92608b2519a3a669259b046ee74d9ab70','0x'+word(1),'0x'+word(11),'0x'+word(12)],
   data:'0x'+word(4975000)+word(25000),transactionHash:'0x'+word(4)}
+test('a denied recent log range does not hide a successful historical receipt',async t=>{
+  const mock=t.mock.method(globalThis,'fetch',async(_,opts)=>{
+    const requests=JSON.parse(opts.body)
+    assert.equal(requests.length,2)
+    return Response.json(requests.reverse().map(({id,params:[range]})=>
+      range.fromBlock===range.toBlock?{id,result:[log]}:{id,error:{code:-32005,message:'range limited'}}))
+  })
+  const pairs=await receipts({url:'mock',block:'0x5000000'},[decode(5,raw(5)),task])
+  assert.equal(pairs[0][1],undefined)
+  assert.equal(pairs[1][1].net,4975000n)
+  assert.equal(mock.mock.callCount(),1)
+  await assert.rejects(batch('mock',[['eth_getLogs',[{fromBlock:'0x1',toBlock:'0x2'}]],['eth_getLogs',[{}]]]),/RPC/)
+})
 test('open escrow keeps six decimal precision',()=>{
   const open=decode(2,raw(1))
   assert.equal(open.status,'Open')
