@@ -28,13 +28,22 @@ export function settlement(task,logs) {
     const [topic,id,worker] = e.topics
     if(e.removed || e.address.toLowerCase()!==address || id!=='0x'+uint(task.id) ||
         !/^0x[0-9a-f]{64}$/i.test(e.transactionHash)) continue
-    const split = topic===resolved && task.status==='Resolved'
-    if (!split && !(task.status==='Accepted' && [accepted,finalized].includes(topic) &&
+    const dispute = topic===resolved
+    if (!dispute && !(task.status==='Accepted' && [accepted,finalized].includes(topic) &&
         worker==='0x'+task.worker.slice(2).padStart(64,'0'))) continue
-    if(!/^0x[0-9a-f]+$/i.test(e.data) || e.data.length!==(split?258:130)) continue
+    if(!/^0x[0-9a-f]+$/i.test(e.data) || e.data.length!==(dispute?258:130)) continue
     const values=e.data.slice(2).match(/.{64}/g).map(v=>BigInt('0x'+v))
-    return {net:values[split?1:0],fee:values.at(-1),refund:split?values[2]:0n,
-      method:split?'Dispute resolved':topic===finalized?'Review window elapsed':'Poster accepted',tx:e.transactionHash}
+    if(dispute){
+      // resolveDispute indexes the arbiter. A full worker award closes as Accepted.
+      const [share,net,refund,fee]=values
+      if(share===0n || share>10000n || net+fee===0n) continue
+      if((net+fee+refund)*share/10000n!==net+fee) continue
+      if(share===10000n ? task.status!=='Accepted' || refund!==0n
+                        : task.status!=='Resolved' || refund===0n) continue
+      return {net,fee,refund,method:'Dispute resolved',tx:e.transactionHash}
+    }
+    return {net:values[0],fee:values[1],refund:0n,
+      method:topic===finalized?'Review window elapsed':'Poster accepted',tx:e.transactionHash}
   }
 }
 export async function batch(url,calls,{partialLogs=false}={}) {

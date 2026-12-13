@@ -37,6 +37,24 @@ test('finalization receipt is distinct from remaining escrow',()=>{
   assert.equal(settlement(task,[{...log,removed:true}]),undefined)
   assert.equal(settlement(task,[{...log,address:'0x123'}]),undefined)
 })
+test('dispute awards use the arbiter topic even when the full award ends Accepted',()=>{
+  const award=(share,net,refund,fee)=>({...log,topics:[
+    '0xde66ed077e4f6341006bd3226d98f7762e924e96ec386f177eb4c73601969b32',
+    '0x'+word(1),'0x'+word(99)],data:'0x'+[share,net,refund,fee].map(word).join('')})
+  const full=award(10000,4975000,0,25000)
+  const half=award(5000,2487500,2500000,12500)
+  const split=decode(1,raw(7))
+  assert.deepEqual(settlement(task,[half,full]),{
+    net:4975000n,fee:25000n,refund:0n,method:'Dispute resolved',tx:log.transactionHash})
+  assert.deepEqual(settlement(split,[full,half]),{
+    net:2487500n,fee:12500n,refund:2500000n,method:'Dispute resolved',tx:log.transactionHash})
+  assert.equal(settlement(task,[award(0,0,5000000,0),{...full,removed:true}]),undefined)
+  assert.equal(settlement(split,[award(0,0,5000000,0)]),undefined)
+  assert.equal(settlement(split,[award(5000,0,1,0)]),undefined)
+  assert.equal(settlement(split,[award(5000,2487501,2500000,12500)]),undefined)
+  assert.equal(settlement(split,[award(5000,1,2,0)]).net,1n)
+  assert.equal(settlement(task,[award(10001,4975000,0,25000)]),undefined)
+})
 test('RPC matches ids and rejects rate limits and the wrong network',async t=>{
   const mock=t.mock.method(globalThis,'fetch',async()=>Response.json([{id:1,result:'0x30'},{id:0,result:'0x1'}]))
   assert.deepEqual(await batch('mock',[['a',[]],['b',[]]]),['0x1','0x30'])
