@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test review.test.ts"},
+  "dependencies": {
+    "@langchain/langgraph": "1.8.1",
+    "sic-escrow-mcp": "0.1.0"
+  }
+}
