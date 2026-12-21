@@ -11,8 +11,8 @@ From this directory with Node 24 and npm:
     npm ci --ignore-scripts --no-audit --no-fund
     npm test
 
-Seven tests exercise a LangGraph conditional edge and the published
-sic-escrow-mcp hashPayload helper. Six negative cases must reach zero callbacks.
+Nine tests exercise a LangGraph conditional edge and the published
+sic-escrow-mcp hashPayload helper. Six invalid receipts never reach review. Two additional tests check that a single final LF or CRLF is optional and that trailing whitespace or a blank record cannot silently disappear.
 The fixture uses a single cents column, a fixed JSON field order and exact
 UTF-8 bytes. In a full integration the submitted digest would come from
 the contract read. Here it is synthetic. No transaction path is implemented.
